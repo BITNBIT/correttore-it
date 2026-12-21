@@ -1,0 +1,44 @@
+name: Release
+
+# Releases -> Draft a new release -> tag "v1.4.0" -> Publish: il workflow compila per
+# controllo e allega CorrettoreIT-portatile-v1.4.0.zip (la cartella da estrarre).
+
+on:
+  release:
+    types: [published]
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  pacchetto:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versione e compilazione di controllo
+        id: v
+        shell: pwsh
+        run: |
+          $v = [regex]::Match((Get-Content app\CorrettoreIT.cs -Raw), 'Version = "([0-9.]+)"').Groups[1].Value
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Il tag non corrisponde alla versione $v" }
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /codepage:65001 /target:winexe /optimize+ /out:prova.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll app\CorrettoreIT.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Compilazione non riuscita' }
+          "versione=$v" >> $env:GITHUB_OUTPUT
+      - name: Cartella portatile
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.v.outputs.versione }}'
+          $d = "CorrettoreIT"
+          New-Item -ItemType Directory $d | Out-Null
+          Copy-Item app, estensione-chrome -Destination $d -Recurse
+          Copy-Item Prepara.bat, prepara.ps1, Elimina.bat, LEGGIMI.txt, README.md, LICENSE -Destination $d
+          $zip = "CorrettoreIT-portatile-v$v.zip"
+          Compress-Archive -Path $d -DestinationPath $zip
+          gh release view "$env:GITHUB_REF_NAME" *> $null
+          if ($LASTEXITCODE -eq 0) { gh release upload "$env:GITHUB_REF_NAME" $zip --clobber }
+          else { gh release create "$env:GITHUB_REF_NAME" $zip --title "Correttore IT $v" --notes "Vedi README." }

@@ -24,6 +24,14 @@ Portable: everything lives in one folder. Fixes spelling and grammar, suggests t
 | **Riscritture** | Completa la frase, più formale, più semplice e breve, traduci. |
 | **Lingue** | Italiano, inglese, francese, spagnolo, tedesco, portoghese, rumeno. |
 
+## Novità della 1.4
+- **Ti avvisa quando esce una versione nuova.** Un minuto dopo l'avvio e poi una volta al giorno
+  controlla le release su GitHub: se c'è una versione nuova compare un avviso vicino all'orologio e la voce
+  «Scarica la versione…» nel menu dell'icona. Legge soltanto la pagina pubblica delle release, non invia
+  nessun dato. Modelli e impostazioni restano nella cartella.
+- **Controllo automatico a ogni modifica:** GitHub compila il programma con lo stesso .NET Framework di
+  Prepara.bat e prepara da solo lo zip portatile di ogni release.
+
 ## Novità della 1.3
 - **Testo grigio molto più pertinente.** Nuovo modello *Qwen3.5 2B Base*, che continua il testo come una
   persona invece di fare l'assistente. Il programma guarda la sicurezza del modello parola per parola e mostra
@@ -35,7 +43,7 @@ Portable: everything lives in one folder. Fixes spelling and grammar, suggests t
 - **Portatile:** niente più installazione in AppData; la cartella si sposta o si copia così com'è.
 
 ## Download e avvio
-1. Scarica `CorrettoreIT-portatile-v1.3.0.zip` dalla pagina **[Releases](https://github.com/BITNBIT/correttore-it/releases/latest)** ed estrailo dove vuoi.
+1. Scarica `CorrettoreIT-portatile-v1.4.0.zip` dalla pagina **[Releases](https://github.com/BITNBIT/correttore-it/releases/latest)** ed estrailo dove vuoi.
 2. Doppio clic su **Prepara.bat** (solo la prima volta). Riconosce il PC e:
    - sceglie il motore: **NVIDIA** (CUDA), **AMD Radeon / Intel Arc** (Vulkan) oppure **processore**;
    - scarica i modelli AI da HuggingFace (circa 4 GB, una volta sola; riprende da dove si ferma);

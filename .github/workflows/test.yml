@@ -1,0 +1,38 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compila:
+    name: Compila con .NET Framework (come Prepara.bat)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compila CorrettoreIT.exe
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /codepage:65001 /target:winexe /optimize+ /out:CorrettoreIT.exe /win32icon:app\icona.ico `
+            /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
+            /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll app\CorrettoreIT.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Compilazione non riuscita' }
+          Get-Item CorrettoreIT.exe | Format-Table Name, Length
+      - name: Script PowerShell senza errori di sintassi
+        shell: pwsh
+        run: |
+          $err = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$pwd\prepara.ps1", [ref]$null, [ref]$err) | Out-Null
+          if ($err) { $err; throw 'prepara.ps1 non valido' }
+      - name: Estensione Chrome valida
+        shell: pwsh
+        run: |
+          $m = Get-Content estensione-chrome\manifest.json -Raw | ConvertFrom-Json
+          if ($m.manifest_version -ne 3) { throw 'manifest non MV3' }
+          "Estensione $($m.name) $($m.version)"

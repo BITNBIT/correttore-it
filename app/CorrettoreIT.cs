@@ -22,7 +22,7 @@ namespace CorrettoreIT
 {
     internal static class Program
     {
-        public const string Version = "1.3.0";
+        public const string Version = "1.4.0";
         public static bool FirstRun;
         public static string LastHotkeyTiming = "";   // solo in memoria: tempi dell'ultima correzione con la scorciatoia
 
@@ -1646,6 +1646,8 @@ namespace CorrettoreIT
         private readonly ToolStripMenuItem miState, miActive, miStartup, miHotkey, miSpell;
         private readonly HotkeyWindow hotkeyWin;
         private readonly Control invoker;
+        private ToolStripMenuItem miUpdate;
+        private System.Windows.Forms.Timer updateTimer;
         private readonly Osd osd;
         private readonly System.Windows.Forms.Timer refresh;
         private bool hotkeyOk;
@@ -1680,6 +1682,9 @@ namespace CorrettoreIT
             ContextMenuStrip menu = new ContextMenuStrip();
             ToolStripMenuItem title = new ToolStripMenuItem("Correttore IT " + Program.Version + (cfg.ModelName.Length > 0 ? "  ·  " + cfg.ModelName : ""));
             title.Enabled = false;
+            miUpdate = new ToolStripMenuItem("Nuova versione disponibile", null, delegate { Aggiornamenti.ApriPagina(); });
+            miUpdate.Visible = false;
+            miUpdate.Font = new Font(miUpdate.Font, FontStyle.Bold);
             miState = new ToolStripMenuItem("Stato: ...");
             miState.Enabled = false;
             miSpell = new ToolStripMenuItem("Dizionario italiano di Windows");
@@ -1706,6 +1711,7 @@ namespace CorrettoreIT
             ToolStripMenuItem miExit = new ToolStripMenuItem("Esci", null, delegate { ExitThread(); });
 
             menu.Items.Add(title);
+            menu.Items.Add(miUpdate);
             menu.Items.Add(miState);
             menu.Items.Add(miSpell);
             menu.Items.Add(new ToolStripSeparator());
@@ -1787,9 +1793,47 @@ namespace CorrettoreIT
                     });
             }) { IsBackground = true }.Start();
 
+            // nuove versioni su GitHub: controllo dopo un minuto e poi una volta al giorno
+            updateTimer = new System.Windows.Forms.Timer();
+            updateTimer.Interval = 24 * 60 * 60 * 1000;
+            updateTimer.Tick += delegate { CheckUpdates(); };
+            updateTimer.Start();
+            System.Windows.Forms.Timer firstCheck = new System.Windows.Forms.Timer();
+            firstCheck.Interval = 60 * 1000;
+            firstCheck.Tick += delegate { firstCheck.Stop(); CheckUpdates(); };
+            firstCheck.Start();
+
             if (Program.FirstRun)
                 tray.ShowBalloonTip(8000, "Correttore IT è pronto",
                     "Seleziona un testo in qualsiasi programma e premi " + cfg.Hotkey + ".\nTasto destro sull'icona per attivare/disattivare.", ToolTipIcon.Info);
+        }
+
+        private void CheckUpdates()
+        {
+            new Thread(delegate ()
+            {
+                string nuova = Aggiornamenti.VersioneNuova(Program.Version);
+                if (nuova == null) return;
+                invoker.BeginInvoke((MethodInvoker)delegate
+                {
+                    bool prima = !miUpdate.Visible;
+                    miUpdate.Text = "Scarica la versione " + nuova + "...";
+                    miUpdate.Visible = true;
+                    if (prima)
+                    {
+                        tray.BalloonTipClicked -= OnUpdateBalloon;
+                        tray.BalloonTipClicked += OnUpdateBalloon;
+                        tray.ShowBalloonTip(10000, "Correttore IT " + nuova + " disponibile",
+                            "Clic qui per aprire la pagina di download. I tuoi modelli e le impostazioni restano.", ToolTipIcon.Info);
+                    }
+                });
+            }) { IsBackground = true }.Start();
+        }
+
+        private void OnUpdateBalloon(object sender, EventArgs e)
+        {
+            tray.BalloonTipClicked -= OnUpdateBalloon;
+            Aggiornamenti.ApriPagina();
         }
 
         private Icon LoadIcon(string name)
@@ -3525,6 +3569,47 @@ namespace CorrettoreIT
         {
             if (job == IntPtr.Zero) return;
             try { AssignProcessToJobObject(job, p.Handle); } catch { }
+        }
+    }
+    /// <summary>Controllo delle nuove versioni pubblicate su GitHub (solo lettura, nessun dato inviato).</summary>
+    internal static class Aggiornamenti
+    {
+        public const string Pagina = "https://github.com/BITNBIT/correttore-it/releases/latest";
+        private const string Api = "https://api.github.com/repos/BITNBIT/correttore-it/releases/latest";
+
+        /// <summary>La versione più recente se è più nuova di quella in uso, altrimenti null.</summary>
+        public static string VersioneNuova(string attuale)
+        {
+            try
+            {
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(Api);
+                req.UserAgent = "CorrettoreIT/" + attuale;
+                req.Accept = "application/vnd.github+json";
+                req.Timeout = 15000;
+                using (WebResponse res = req.GetResponse())
+                using (StreamReader r = new StreamReader(res.GetResponseStream(), Encoding.UTF8))
+                {
+                    Dictionary<string, object> dati = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(r.ReadToEnd());
+                    object tag;
+                    if (dati == null || !dati.TryGetValue("tag_name", out tag) || tag == null) return null;
+                    string v = tag.ToString().TrimStart('v', 'V');
+                    return PiuNuova(v, attuale) ? v : null;
+                }
+            }
+            catch { return null; }
+        }
+
+        public static bool PiuNuova(string candidata, string attuale)
+        {
+            Version a, b;
+            if (!Version.TryParse(candidata, out a) || !Version.TryParse(attuale, out b)) return false;
+            return a > b;
+        }
+
+        public static void ApriPagina()
+        {
+            try { Process.Start(Pagina); } catch { }
         }
     }
 }
